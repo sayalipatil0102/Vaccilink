@@ -76,7 +76,7 @@
                 </div>
             </div>
 
-            <button class="btn-primary btn-full" onclick="alert('Appointment Booked Successfully!')">Confirm Booking</button>
+            <button class="btn-primary btn-full" onclick="bookAppointment()">Confirm Booking</button>
         </section>
     </main>
 
@@ -89,6 +89,69 @@
                 btn.classList.add('active');
             });
         });
+        
+        const email = localStorage.getItem("parentEmail");
+        if(!email) window.location.href="login.html";
+        let currentChildID = null;
+
+        fetch("/parent/" + email)
+        .then(res => res.json())
+        .then(parent => {
+            if(!parent) return;
+            currentChildID = parent.childID;
+            return fetch("/vaccination/" + parent.childID);
+        })
+        .then(res => res.json())
+        .then(vaccines => {
+            const select = document.querySelector("select.form-control");
+            select.innerHTML = "";
+            
+            const params = new URLSearchParams(window.location.search);
+            const preFillName = params.get('vaccineName');
+            const preFillDose = params.get('doseNumber');
+            
+            vaccines.forEach(v => {
+                if (v.status === "upcoming" || v.status === "overdue" || (v.vaccineName === preFillName && v.doseNumber == preFillDose)) {
+                    const opt = document.createElement("option");
+                    opt.value = JSON.stringify({ name: v.vaccineName, dose: v.doseNumber });
+                    opt.innerText = `${v.vaccineName} (Dose ${v.doseNumber}) - ${v.status}`;
+                    if (v.vaccineName === preFillName && v.doseNumber == preFillDose) {
+                        opt.selected = true;
+                    }
+                    select.appendChild(opt);
+                }
+            });
+            
+            if(select.children.length === 0) {
+                select.innerHTML = "<option disabled>All vaccines completed</option>";
+            }
+        });
+
+        async function bookAppointment() {
+            const selectObj = document.querySelector("select.form-control");
+            if(selectObj.selectedIndex < 0 || selectObj.children[0].disabled) return alert("Please select a valid vaccine");
+            
+            const val = JSON.parse(selectObj.value);
+            const dateInput = document.querySelector("input[type='date']").value;
+            const clinicSelect = document.querySelectorAll("select.form-control")[1].value;
+            
+            if(!dateInput || !clinicSelect) return alert("Please fill all details");
+            
+            const res = await fetch("/vaccination/add", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    childID: currentChildID,
+                    vaccineName: val.name,
+                    doseNumber: val.dose,
+                    scheduledDate: dateInput,
+                    hospital: clinicSelect
+                })
+            });
+            const data = await res.json();
+            alert(data.message);
+            window.location.href = "summary.html";
+        }
     </script>
 </body>
 </html>

@@ -36,6 +36,10 @@ email:String,
 password:String,
 phone:String,
 
+address:String,
+city:String,
+pincode:String,
+
 childName:String,
 childDOB:String,
 motherDOB:String,
@@ -43,7 +47,16 @@ motherDOB:String,
 hospital:String,
 parentAadhar:String,
 
-childID:String
+childID:String,
+
+vaccinationHistory: [{
+  vaccineName: String,
+  doseNumber: Number,
+  scheduledDate: Date,
+  dateTaken: Date,
+  hospital: String,
+  status: String
+}]
 
 });
 
@@ -109,6 +122,9 @@ parentName,
 email,
 password,
 phone,
+address,
+city,
+pincode,
 childName,
 childDOB,
 motherDOB,
@@ -138,6 +154,9 @@ parentName,
 email,
 password,
 phone,
+address,
+city,
+pincode,
 childName,
 childDOB,
 motherDOB,
@@ -201,6 +220,50 @@ if(!parent) return res.json(null);
 
 res.json(parent);
 
+});
+
+/* VACCINATION APIs */
+
+app.get("/vaccination/:childID", async(req,res)=>{
+  try {
+    const parent = await Parent.findOne({childID: req.params.childID});
+    if(!parent) return res.json([]);
+
+        // Fetch history and send. Frontend merged the schedule.
+        res.json(parent.vaccinationHistory);
+  } catch(err) {
+    console.log(err);
+    res.json([]);
+  }
+});
+
+app.post("/vaccination/add", async(req,res)=>{
+  try {
+    const { childID, vaccineName, doseNumber, scheduledDate, dateTaken, hospital } = req.body;
+    const parent = await Parent.findOne({ childID });
+    if(!parent) return res.json({ message: "Parent not found" });
+
+    let record = parent.vaccinationHistory.find(v => v.vaccineName === vaccineName && v.doseNumber == doseNumber);
+    if(record) {
+      if(scheduledDate) record.scheduledDate = new Date(scheduledDate);
+      if(dateTaken) record.dateTaken = new Date(dateTaken);
+      if(hospital) record.hospital = hospital;
+    } else {
+      parent.vaccinationHistory.push({
+        vaccineName,
+        doseNumber,
+        scheduledDate: scheduledDate ? new Date(scheduledDate) : null,
+        dateTaken: dateTaken ? new Date(dateTaken) : null,
+        hospital: hospital || ""
+      });
+    }
+
+    await parent.save();
+    res.json({ message: "Vaccination added/updated successfully" });
+  } catch(err) {
+    console.log(err);
+    res.json({ message: "Error updating vaccination" });
+  }
 });
 
 app.listen(PORT,()=>{

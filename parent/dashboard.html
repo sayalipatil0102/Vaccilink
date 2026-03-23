@@ -207,6 +207,7 @@ Go to Profile
 
 
 
+<script src="../js/vaccineSchedule.js"></script>
 <script>
 
 const email = localStorage.getItem("parentEmail");
@@ -260,6 +261,68 @@ const qr =
 (data.childID || "vaccilink");
 
 document.getElementById("qrCode").src = qr;
+
+/* Vaccination Logic */
+fetch("/vaccination/" + data.childID)
+.then(res=>res.json())
+.then(dbVaccines=>{
+
+const schedule = window.VacciLinkSchedule.generate(data.childDOB);
+const merged = window.VacciLinkSchedule.mergeWithHistory(schedule, dbVaccines);
+
+let completedCount = 0;
+let upcomingCount = 0;
+let overdueCount = 0;
+let nextVaccine = null;
+
+merged.forEach(v => {
+if (v.status === "completed") completedCount++;
+else if (v.status === "overdue") overdueCount++;
+else if (v.status === "upcoming") {
+upcomingCount++;
+const vDate = new Date(v.scheduledDate);
+if (!nextVaccine || vDate < nextVaccine.date) {
+nextVaccine = { name: v.vaccineName, date: vDate };
+}
+}
+});
+
+const completedValue = document.querySelector(".status-card.completed .status-value");
+const upcomingValue = document.querySelector(".status-card.upcoming .status-value");
+const overdueValue = document.querySelector(".status-card.overdue .status-value");
+
+if (completedValue) completedValue.innerText = completedCount;
+if (upcomingValue) upcomingValue.innerText = upcomingCount;
+if (overdueValue) overdueValue.innerText = overdueCount;
+
+const nextVaccineCard = document.querySelector(".status-row").nextElementSibling;
+if (nextVaccineCard && nextVaccineCard.classList.contains("card")) {
+if (nextVaccine) {
+const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const formattedDate = monthNames[nextVaccine.date.getMonth()] + " " + nextVaccine.date.getDate() + ", " + nextVaccine.date.getFullYear();
+nextVaccineCard.querySelector("h3").innerText = "Next Vaccine: " + nextVaccine.name;
+nextVaccineCard.querySelector("p").innerText = "Scheduled on " + formattedDate;
+} else {
+nextVaccineCard.querySelector("h3").innerText = "All Vaccines Completed!";
+nextVaccineCard.querySelector("p").innerText = "No upcoming schedules.";
+}
+}
+
+// Update Recent Immunizations Table
+const tbody = document.querySelector(".table-container tbody");
+if(tbody) {
+    let tableHTML = "";
+    merged.slice(0, 5).forEach(v => {
+        let statusHTML = "";
+        if(v.status === "completed") statusHTML = `<span class="status-pill pill-completed">Completed</span>`;
+        else if(v.status === "overdue") statusHTML = `<span class="status-pill" style="background:#ffebee;color:#d32f2f;">Overdue</span>`;
+        else statusHTML = `<span class="status-pill pill-upcoming">Upcoming</span>`;
+        tableHTML += `<tr><td>${v.vaccineName}</td><td>${statusHTML}</td></tr>`;
+    });
+    tbody.innerHTML = tableHTML;
+}
+
+});
 
 });
 

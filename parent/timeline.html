@@ -41,6 +41,90 @@ background: var(--white);
 padding: 20px; 
 border-radius: 12px; 
 box-shadow: var(--card-shadow); 
+cursor: pointer;
+transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.event-card:hover {
+transform: translateY(-3px);
+box-shadow: 0 8px 25px rgba(2, 119, 189, 0.15);
+}
+
+/* Modal Styling */
+.modal-overlay {
+    display: none; 
+    position: fixed; 
+    z-index: 1000; 
+    left: 0; 
+    top: 0; 
+    width: 100%; 
+    height: 100%; 
+    background-color: rgba(0,0,0,0.5); 
+    align-items: center; 
+    justify-content: center;
+}
+.modal-content {
+    background: var(--white);
+    padding: 30px;
+    border-radius: var(--border-radius, 16px);
+    width: 90%;
+    max-width: 500px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    position: relative;
+    animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.modal-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: var(--text-muted, #7f8c8d);
+    cursor: pointer;
+    border: none;
+    background: none;
+}
+.modal-close:hover {
+    color: var(--text-dark, #2c3e50);
+}
+.modal-title {
+    color: var(--primary-blue, #0277bd);
+    margin-bottom: 15px;
+    font-size: 1.4rem;
+}
+.modal-info-row {
+    margin-bottom: 15px;
+}
+.modal-info-row strong {
+    color: var(--text-dark, #2c3e50);
+}
+.modal-info-row p {
+    color: var(--text-muted, #7f8c8d);
+    margin-top: 5px;
+    line-height: 1.5;
+}
+.modal-btn {
+    display: block;
+    width: 100%;
+    background-color: var(--primary-blue, #0277bd);
+    color: white;
+    text-align: center;
+    padding: 12px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+    margin-top: 25px;
+    transition: background-color 0.3s;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+}
+.modal-btn:hover {
+    background-color: #015a8f;
 }
 
 .event-card h4 { 
@@ -135,8 +219,42 @@ display: block;
 
 </main>
 
+<!-- Vaccine Info Modal -->
+<div id="vaccineModal" class="modal-overlay">
+    <div class="modal-content">
+        <button class="modal-close" onclick="window.closeModal()">&times;</button>
+        <h3 id="modalVaccineName" class="modal-title">Vaccine Name</h3>
+        
+        <div class="modal-info-row">
+            <strong>Scheduled Date:</strong>
+            <p id="modalVaccineDate">N/A</p>
+        </div>
 
+        <div class="modal-info-row">
+            <strong>Purpose:</strong>
+            <p id="modalVaccineProtects">N/A</p>
+        </div>
+        
+        <div class="modal-info-row">
+            <strong>Description:</strong>
+            <p id="modalVaccineDesc">N/A</p>
+        </div>
 
+        <div class="modal-info-row">
+            <strong>Side Effects:</strong>
+            <p id="modalVaccineSideEffects">N/A</p>
+        </div>
+
+        <div class="modal-info-row">
+            <strong>Dose Site:</strong>
+            <p id="modalVaccineSite">N/A</p>
+        </div>
+        
+        <button id="rescheduleBtn" class="modal-btn" style="display:none;" onclick="">Reschedule Appointment</button>
+    </div>
+</div>
+
+<script src="../js/vaccineSchedule.js"></script>
 <script>
 
 const email = localStorage.getItem("parentEmail");
@@ -178,77 +296,99 @@ return date.toDateString();
 }
 
 
-const vaccines = [
+window.openModal = function(vaccine) {
+    document.getElementById("modalVaccineName").innerText = vaccine.vaccineName;
+    document.getElementById("modalVaccineDate").innerText = vaccine.scheduledDate ? new Date(vaccine.scheduledDate).toDateString() : "N/A";
+    document.getElementById("modalVaccineProtects").innerText = vaccine.purpose || "N/A";
+    document.getElementById("modalVaccineDesc").innerText = vaccine.description || "No description available.";
+    document.getElementById("modalVaccineSideEffects").innerText = vaccine.sideEffects || "N/A";
+    document.getElementById("modalVaccineSite").innerText = vaccine.doseSite || "N/A";
 
-{
-age:"At Birth",
-days:0,
-name:"BCG, OPV-0, Hep-B Birth Dose"
-},
+    const btn = document.getElementById("rescheduleBtn");
+    if (vaccine.status === "overdue") {
+        btn.style.display = "block";
+        btn.onclick = () => window.location.href = `appointment.html?vaccineName=${encodeURIComponent(vaccine.vaccineName)}`;
+    } else {
+        btn.style.display = "none";
+    }
 
-{
-age:"6 Weeks",
-days:42,
-name:"Pentavalent-1, OPV-1, Rotavirus-1"
-},
+    document.getElementById("vaccineModal").style.display = "flex";
+};
 
-{
-age:"10 Weeks",
-days:70,
-name:"Pentavalent-2, OPV-2, Rotavirus-2"
-},
+window.closeModal = function() {
+    document.getElementById("vaccineModal").style.display = "none";
+};
 
-{
-age:"14 Weeks",
-days:98,
-name:"Pentavalent-3, OPV-3, Rotavirus-3"
-},
+window.onclick = function(event) {
+    const modal = document.getElementById("vaccineModal");
+    if (event.target === modal) {
+        modal.style.display = "none";
+    }
+};
 
-{
-age:"9 Months",
-days:270,
-name:"Measles-Rubella (MR-1)"
-},
+fetch("/vaccination/" + data.childID)
+.then(res => res.json())
+.then(dbVaccines => {
+    function formatDate(dateStr) {
+        if(!dateStr) return "";
+        return new Date(dateStr).toDateString();
+    }
+    
+    // Generate base schedule
+    const schedule = window.VacciLinkSchedule.generate(data.childDOB);
+    // Merge with DB
+    const merged = window.VacciLinkSchedule.mergeWithHistory(schedule, dbVaccines);
 
-{
-age:"16 Months",
-days:480,
-name:"DPT Booster"
-}
+    const container = document.getElementById("timelineContainer");
+    container.innerHTML = "";
 
-];
+    // Group by batchAge
+    const batchesMap = {};
+    merged.forEach(v => {
+        if(!batchesMap[v.batchAge]) batchesMap[v.batchAge] = { date: v.scheduledDate, vaccines: [] };
+        batchesMap[v.batchAge].vaccines.push(v);
+    });
 
+    Object.keys(batchesMap).forEach(batchAge => {
+        const batch = batchesMap[batchAge];
+        
+        const eventObj = document.createElement("div");
+        eventObj.className = "timeline-event";
+        
+        // Add batch header
+        let htmlStr = `<span class="event-date">${batchAge} — ${formatDate(batch.date)}</span>`;
+        
+        // Add cards for each vaccine in batch
+        batch.vaccines.forEach((vaccine, idx) => {
+            let statusColor = "#0277bd", statusText = "Upcoming";
+            if(vaccine.status === "completed") {
+                statusColor = "#2e7d32";
+                statusText = "Completed";
+            } else if(vaccine.status === "overdue") {
+                statusColor = "#d32f2f";
+                statusText = "Overdue";
+            }
 
-const container = document.getElementById("timelineContainer");
-const today = new Date();
-
-vaccines.forEach(vaccine=>{
-
-const vaccineDate = addDays(dob,vaccine.days);
-const isPast = vaccineDate <= today;
-
-const statusColor = isPast ? "#2e7d32" : "#0277bd";
-const statusText = isPast ? "Completed" : "Upcoming";
-
-const event = document.createElement("div");
-
-event.className="timeline-event";
-
-event.innerHTML = `
-
-<span class="event-date">
-${vaccine.age} — ${formatDate(vaccineDate)}
-</span>
-
-<div class="event-card" style="border-left: 4px solid ${statusColor};">
-<h4>${vaccine.name}</h4>
-<p>Status: <span style="color:${statusColor};font-weight:600;">${statusText}</span></p>
-</div>
-
-`;
-
-container.appendChild(event);
-
+            htmlStr += `
+            <div class="event-card" style="border-left: 4px solid ${statusColor}; margin-top: 15px;" data-idx="${idx}">
+                <h4>${vaccine.vaccineName}</h4>
+                <p>Status: <span style="color:${statusColor};font-weight:600;">${statusText}</span></p>
+                ${vaccine.hospital ? `<p style="font-size:0.85rem;margin-top:5px;color:#555">🏥 ${vaccine.hospital}</p>` : ""}
+            </div>
+            `;
+        });
+        
+        eventObj.innerHTML = htmlStr;
+        
+        // Attach onclicks safely
+        const cards = eventObj.querySelectorAll('.event-card');
+        cards.forEach((c) => {
+            const idx = c.getAttribute("data-idx");
+            c.onclick = () => window.openModal(batch.vaccines[idx]);
+        });
+        
+        container.appendChild(eventObj);
+    });
 });
 
 

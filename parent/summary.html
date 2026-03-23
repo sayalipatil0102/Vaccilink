@@ -48,16 +48,60 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr><td>BCG</td><td>01 Jan 2024</td><td>City Hospital</td><td><span class="status-pill pill-completed">Administered</span></td></tr>
-                        <tr><td>OPV-0</td><td>01 Jan 2024</td><td>City Hospital</td><td><span class="status-pill pill-completed">Administered</span></td></tr>
-                        <tr><td>Hep-B Birth</td><td>01 Jan 2024</td><td>City Hospital</td><td><span class="status-pill pill-completed">Administered</span></td></tr>
-                        <tr><td>Pentavalent-1</td><td>12 Feb 2024</td><td>XYZ Clinic</td><td><span class="status-pill pill-completed">Administered</span></td></tr>
-                        <tr><td>OPV-1</td><td>12 Feb 2024</td><td>XYZ Clinic</td><td><span class="status-pill pill-completed">Administered</span></td></tr>
-                        <tr><td>OPV-2</td><td>12 Mar 2024</td><td>XYZ Clinic</td><td><span class="status-pill pill-upcoming">Pending</span></td></tr>
+
                     </tbody>
                 </table>
             </div>
         </section>
     </main>
+
+    <script src="../js/vaccineSchedule.js"></script>
+    <script>
+        const email = localStorage.getItem("parentEmail");
+        if(!email) window.location.href="login.html";
+        
+        fetch("/parent/" + email)
+        .then(res => res.json())
+        .then(parent => {
+            if(!parent) return;
+            fetch("/vaccination/" + parent.childID)
+            .then(res => res.json())
+            .then(dbVaccines => {
+                const tbody = document.querySelector(".table-container tbody");
+                tbody.innerHTML = "";
+                
+                function formatDate(d) {
+                    if(!d) return "-";
+                    const date = new Date(d);
+                    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+                    return date.getDate().toString().padStart(2,"0") + " " + months[date.getMonth()] + " " + date.getFullYear();
+                }
+                
+                const schedule = window.VacciLinkSchedule.generate(parent.childDOB);
+                const merged = window.VacciLinkSchedule.mergeWithHistory(schedule, dbVaccines);
+                
+                merged.forEach(v => {
+                    const tr = document.createElement("tr");
+                    let pillClass = "pill-upcoming";
+                    let displayStatus = "Upcoming";
+                    if(v.status === "completed") { pillClass = "pill-completed"; displayStatus = "Completed"; }
+                    else if(v.status === "overdue") { pillClass = "pill-upcoming"; displayStatus = "Overdue"; }
+                    
+                    let extraHTML = "";
+                    if(v.status === "overdue") {
+                        extraHTML = `<br><button class="btn-primary" style="margin-top:8px;padding:4px 8px;font-size:0.75rem;" onclick="window.location.href='appointment.html?vaccineName=${encodeURIComponent(v.vaccineName)}'">Reschedule Appointment</button>`;
+                    }
+                    
+                    tr.innerHTML = `
+                        <td>${v.vaccineName} <br><span style="font-size:0.8rem;color:var(--text-muted);">${v.purpose}</span></td>
+                        <td>${v.dateTaken ? formatDate(v.dateTaken) : formatDate(v.scheduledDate) + " (Sched)"}</td>
+                        <td>${v.hospital || "-"}</td>
+                        <td><span class="status-pill ${pillClass}" ${v.status==="overdue" ? 'style="background:#ffebee;color:#d32f2f;"' : ''}>${displayStatus}</span>${extraHTML}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+        });
+    </script>
 </body>
 </html>
